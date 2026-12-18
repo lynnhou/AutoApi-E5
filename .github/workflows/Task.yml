@@ -38,6 +38,14 @@ jobs:
         run: |
           cat > preamble.py <<'PY'
           import os, re
+          def _fmt(value, name):
+              value = value.strip()
+              for pfx in (name + "=r'", name + "='", name + '="'):
+                  if value.startswith(pfx):
+                      return pfx
+              if value.startswith(name + "="):
+                  return name + "="
+              return ""
           def clean(value, name):
               value = value.strip()
               if value.startswith(name + "=r'"):
@@ -46,21 +54,26 @@ jobs:
                   return value[len(name) + 2:-1]
               if value.startswith(name + '="'):
                   return value[len(name) + 2:-1]
+              if value.startswith(name + "="):
+                  return value[len(name) + 1:]
               return value
-          id = clean(os.environ["CONFIG_ID"], "id")
-          secret = clean(os.environ["CONFIG_KEY"], "secret")
+          raw_id = os.environ["CONFIG_ID"]
+          raw_key = os.environ["CONFIG_KEY"]
+          id = clean(raw_id, "id")
+          secret = clean(raw_key, "secret")
 
           # 仅输出形态特征，不打印任何真实值
-          def _shape(v):
+          def _shape(raw, name, v):
               return {
+                  "format": _fmt(raw, name) or "raw",
                   "length": len(v),
                   "starts_digit": v[:1].isdigit(),
                   "has_tilde": "~" in v,
                   "looks_uuid": bool(re.fullmatch(
                       r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", v)),
               }
-          print("DIAG CONFIG_ID", _shape(id))
-          print("DIAG CONFIG_KEY", _shape(secret))
+          print("DIAG CONFIG_ID", _shape(raw_id, "id", id))
+          print("DIAG CONFIG_KEY", _shape(raw_key, "secret", secret))
           PY
           cat preamble.py 1.py > 2.py
 
