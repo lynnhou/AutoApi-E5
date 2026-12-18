@@ -35,8 +35,11 @@ jobs:
         CONFIG_KEY: ${{ secrets.CONFIG_KEY }} # secrets_key 提供
       run: | 
         cp 1.py 2.py
-        echo "id=r'$CONFIG_ID'" > configid.txt
-        echo "secret=r'$CONFIG_KEY'" > configkey.txt
+        cid="$CONFIG_ID"; ckey="$CONFIG_KEY"
+        case "$cid" in id=*) ;; *) cid="id=r'$cid'" ;; esac
+        case "$ckey" in secret=*) ;; *) ckey="secret=r'$ckey'" ;; esac
+        printf '%s\n' "$cid" > configid.txt
+        printf '%s\n' "$ckey" > configkey.txt
         sed -i '10 r configid.txt' 2.py
         sed -i '12 r configkey.txt' 2.py
     - name: Test Api #Api调用
