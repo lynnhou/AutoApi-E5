@@ -18,7 +18,7 @@ permissions:
 jobs:
   Task:
     runs-on: ubuntu-latest
-    if: github.event.repository.owner.id == github.event.sender.id  # 自己点的 star
+    if: github.event_name == 'schedule' || github.event.repository.owner.id == github.event.sender.id  # 定时运行或自己点的 star
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -36,20 +36,33 @@ jobs:
           CONFIG_ID: ${{ secrets.CONFIG_ID }}
           CONFIG_KEY: ${{ secrets.CONFIG_KEY }}
         run: |
-          cp 1.py 2.py
-          printf '%s\n' "$CONFIG_ID" > configid.txt
-          printf '%s\n' "$CONFIG_KEY" > configkey.txt
-          sed -i '10 r configid.txt' 2.py
-          sed -i '12 r configkey.txt' 2.py
+          cat > preamble.py <<'PY'
+          import os
+          def clean(value, name):
+              value = value.strip()
+              if value.startswith(name + "=r'"):
+                  return value[len(name) + 3:-1]
+              if value.startswith(name + "='"):
+                  return value[len(name) + 2:-1]
+              if value.startswith(name + '="'):
+                  return value[len(name) + 2:-1]
+              return value
+          id = clean(os.environ["CONFIG_ID"], "id")
+          secret = clean(os.environ["CONFIG_KEY"], "secret")
+          PY
+          cat preamble.py 1.py > 2.py
 
       - name: Test Api
+        env:
+          CONFIG_ID: ${{ secrets.CONFIG_ID }}
+          CONFIG_KEY: ${{ secrets.CONFIG_KEY }}
         run: |
           echo "$(date +'%Y-%m-%d %H:%M:%S') begin" > time.log
           python 2.py
 
       - name: Delete secrets config
         if: always()
-        run: rm -f 2.py configid.txt configkey.txt
+        run: rm -f 2.py preamble.py
 
       - name: Commit
         id: commit
