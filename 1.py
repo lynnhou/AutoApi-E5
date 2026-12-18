@@ -21,6 +21,9 @@ def gettoken(refresh_token):
          }
     html = req.post('https://login.microsoftonline.com/common/oauth2/v2.0/token',data=data,headers=headers)
     jsontxt = json.loads(html.text)
+    if 'refresh_token' not in jsontxt:/n        safe = {k: jsontxt.get(k) for k in ('error', 'error_description', 'error_codes', 'timestamp', 'trace_id', 'correlation_id') if k in jsontxt}
+        print('Token exchange failed. HTTP', html.status_code, safe)
+        raise SystemExit(1)
     refresh_token = jsontxt['refresh_token']
     access_token = jsontxt['access_token']
     with open(path, 'w+') as f:
@@ -28,7 +31,7 @@ def gettoken(refresh_token):
     return access_token
 def main():
     fo = open(path, "r+")
-    refresh_token = fo.read()
+    refresh_token = fo.read().strip()
     fo.close()
     global num1
     localtime = time.asctime( time.localtime(time.time()) )
